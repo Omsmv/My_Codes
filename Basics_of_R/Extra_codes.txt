@@ -1,0 +1,57 @@
+ggplot(yearly_tdrc, aes(x = annual_day_TDRC, fill = fuzzed)) + geom_histogram(binwidth = 10, position = "identity", alpha = 0.5, colour = "grey30") + scale_fill_manual(values = c("TRUE" = "#2a9d8f", "FALSE" = "#f4a261"), labels = c("Unprotected", "Protected")) + labs(title = "Histogram of 365-day TDRC", x = "365-Day TDRC (detections per camera per 365 days)", y = "Count", fill = "Species Status") + theme_light(base_size = 13) + theme(plot.title = element_text(size = 16, face = "bold", hjust = 0.5), axis.title.x = element_text(margin = margin(t = 10)), axis.title.y = element_text(margin = margin(r = 10)), legend.position = "top", legend.title = element_text(face = "bold"), panel.grid.major = element_blank(), panel.grid.minor = element_blank()
+)
+ggsave("Annual_TDRC_Histogram.png", width = 10, height = 6, dpi = 300)
+# Plotted and saved the histogram for 365-day yearly TDRC values for protected and unprotected species
+
+ggplot(yearly_tdrc, aes(x = annual_day_TDRC, fill = fuzzed)) + geom_density(alpha = 0.5) + scale_fill_manual(values = c("TRUE" = "#2a9d8f", "FALSE" = "#f4a261"), labels = c("Unprotected", "Protected")) + labs(title = "Density Plot for 365-day TDRC", x = "365-Day TDRC (detections per camera per 365 days)", y = "Density", fill = "Species Status") + theme_light(base_size = 13) + theme(plot.title = element_text(size = 16, face = "bold", hjust = 0.5), axis.title.x = element_text(margin = margin(t = 10)), axis.title.y = element_text(margin = margin(r = 10)), legend.position = "top", legend.title = element_text(face = "bold"), panel.grid.major = element_blank(), panel.grid.minor = element_blank()
+)
+ggsave("Annual_TDRC_Density.png", plot = last_plot(), width = 10, height = 6, dpi = 300)
+# Plotted and saved the density plot for 365-day yearly TDRC values for protected and unprotected species
+
+ggplot(yearly_tdrc, aes(x = fuzzed, y = annual_day_TDRC, fill = fuzzed)) + geom_boxplot(alpha = 0.6, outlier.shape = 16, outlier.size = 2) + scale_fill_manual(values = c("TRUE" = "#2a9d8f", "FALSE" = "#f4a261"), labels = c("Unprotected", "Protected")) + labs(title = "Annual TDRC Comparison", x = "Species Status", y = "365-Day TDRC (detections per camera per 30 days)", fill = "Protection Status") + theme_light(base_size = 13) + theme(plot.title = element_text(face = "bold", size = 16, hjust = 0.5), legend.position = "top", panel.grid.major = element_blank(), panel.grid.minor = element_blank()
+  )
+ggsave("Yearly_TDRC_boxplot.png", height = 6, width = 4, dpi = 600)
+# Plotted box plots for 365-day yearly TDRC values separately for protected and unprotected species
+
+shapiro.test(yearly_tdrc$annual_day_TDRC[yearly_tdrc$fuzzed == TRUE])
+shapiro.test(yearly_tdrc$annual_day_TDRC[yearly_tdrc$fuzzed == FALSE])
+
+yearly_tdrc%>%group_by(fuzzed)%>%summarise(Mean = mean(annual_day_TDRC, na.rm = TRUE), SD = sd(annual_day_TDRC, na.rm = TRUE))->summarised_yearly_data 
+summarised_yearly_data
+# Summarized the mean and standard deviation of the 365-day TDRC into a new dataframe
+
+yearly_h0_mean <- summarised_yearly_data%>%filter(fuzzed == "FALSE")%>%pull(Mean) 
+# Extracted the yearly null hypothesis mean for the simulation
+yearly_h0_sd <- summarised_yearly_data%>%filter(fuzzed == "FALSE")%>%pull(SD) 
+# Extracted the monthly standard deviation for the simulation
+
+yearly_sample_size <- 13   # Set the size of the yearly population to simulate
+
+yearly_sim_data <- data.frame(value = rnorm(yearly_sample_size, mean = yearly_h0_mean, sd = yearly_h0_sd))
+# Simulated the yearly data to fit a normal distribution
+
+sim_year_plot <- ggplot(yearly_sim_data, aes(x = value)) + geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "#6baed6", color = "white", alpha = 0.8) + geom_density(color = "#08519c", linewidth = 1.2) + geom_vline(aes(xintercept = yearly_h1_mean, color = "Protected (H1) Mean", linetype = "Protected (H1) Mean"), linewidth = 1) + geom_vline(aes(xintercept = yearly_h0_mean, color = "Unprotected (H0) Mean", linetype = "Unprotected (H0) Mean"), linewidth = 1) + labs(title = "Simulated Distribution of 365-Day TDRC", x = "Simulated 365-day TDRC Values (detections per camera per 365 days)", y = "Density", color = "Lines", linetype = "Lines") + scale_color_manual(values = c("Protected (H1) Mean" = "#d73027", "Unprotected (H0) Mean" = "#08519c")) + scale_linetype_manual(values = c("Protected (H1) Mean" = "dashed", "Unprotected (H0) Mean" = "dotted")) + theme_classic(base_size = 14) + theme(plot.title = element_text(face = "bold", size = 18, hjust = 0.5), axis.title.x = element_text(margin = margin(t = 10), face = "bold"), axis.title.y = element_text(margin = margin(r = 10), face = "bold"), axis.text = element_text(color = "black"), panel.grid = element_blank(), legend.position = "top", legend.title = element_text(face = "bold")
+)
+sim_year_plot
+ggsave("Simulated_yearly_distribution.png", sim_year_plot, width = 8, height = 6, dpi = 300)
+# Created and saved the density plot of the yearly simulated data
+
+yearly_h1_mean<-summarised_yearly_data%>%filter(fuzzed == "TRUE")%>%pull(Mean)
+# Extracted the yearly unknown population mean for the simulation
+
+wilcox.test(annual_day_TDRC ~ fuzzed, data = yearly_tdrc)
+
+# GLM with Poisson distribution
+mod_pois<-glm(thirty_day_TDRC ~ fuzzed, data = monthly_tdrc, family = "poisson")  
+summary(mod_pois)
+warnings()
+par(mfrow = c(2,2))
+plot(mod_pois)
+hist(resid(mod_pois))
+
+mod_quasipois<-glm(thirty_day_TDRC ~ fuzzed, data = monthly_tdrc, family = "quasipoisson")  
+summary(mod_quasipois)
+par(mfrow = c(2,2))
+plot(mod_quasipois)
+hist(resid(mod_quasipois))
+# Ran a generalised linear model with a quasipoisson distribution
